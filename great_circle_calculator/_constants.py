@@ -111,24 +111,33 @@ def register_unit(
     :param units_per_meter: how many of this unit equal one meter (e.g. 0.3 for metric_foot)
     :param aliases: alternate names that should also resolve to this unit, e.g. ('metric_feet',).
         Matching is case-insensitive.
-    :param overwrite: set True to replace an already-registered unit/alias of the same name
+    :param overwrite: set True to replace an already-registered unit/alias of the same name.
+        An alias cannot replace another unit's canonical name.
     """
     key = name.strip().lower()
-    if not overwrite and key in _UNITS_PER_METER:
+    if not overwrite and (key in _UNITS_PER_METER or key in _UNIT_ALIASES):
         raise ValueError(f"Unit '{name}' is already registered. Pass overwrite=True to replace it.")
     if units_per_meter <= 0:
         raise ValueError("units_per_meter must be a positive number")
-    _UNITS_PER_METER[key] = units_per_meter
     if isinstance(aliases, str):
         aliases = (aliases,)
+    pending_aliases = {}
     for alias in aliases:
         alias_key = alias.strip().lower()
+        if alias_key == key:
+            continue
+        if alias_key in _UNITS_PER_METER:
+            raise ValueError(f"Alias '{alias}' is already a canonical unit name.")
         if not overwrite and alias_key in _UNIT_ALIASES and _UNIT_ALIASES[alias_key] != key:
             raise ValueError(
                 f"Alias '{alias}' is already registered for unit "
                 f"'{_UNIT_ALIASES[alias_key]}'. Pass overwrite=True to replace it."
             )
-        _UNIT_ALIASES[alias_key] = key
+        pending_aliases[alias_key] = key
+
+    _UNITS_PER_METER[key] = units_per_meter
+    _UNIT_ALIASES.pop(key, None)
+    _UNIT_ALIASES.update(pending_aliases)
 
 
 def eligible_units() -> list[str]:
