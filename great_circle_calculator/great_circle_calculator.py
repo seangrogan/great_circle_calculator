@@ -23,7 +23,7 @@ from great_circle_calculator.__conversion import _degrees_to_radians
 from great_circle_calculator.__error_checking import Point, _error_check_point, _format_output
 from great_circle_calculator.celestial_body import CelestialBody, EARTH
 
-from great_circle_calculator._constants import sin, asin, cos, acos, atan2, sqrt
+from great_circle_calculator._constants import sin, asin, cos, acos, atan2, sqrt, resolve_unit
 
 def _resolve_radius(unit: str, planet_radius: float | None, body: CelestialBody) -> float:
     """Resolves the sphere radius to use, expressed in 'unit'.
@@ -31,8 +31,10 @@ def _resolve_radius(unit: str, planet_radius: float | None, body: CelestialBody)
     If 'planet_radius' is given, it's taken to already be expressed in 'unit' and used as-is
     (this is how you plug in a one-off custom sphere without building a CelestialBody).
     Otherwise, 'body's' radius is converted into 'unit' and used.
+    Either way, an unrecognized 'unit' raises a ValueError.
     """
     if planet_radius is not None:
+        resolve_unit(unit)  # not needed for the math, but catches typos in 'unit'
         if planet_radius <= 0:
             raise ValueError("radius must be a positive number")
         return planet_radius
@@ -216,4 +218,3 @@ def point_given_start_and_bearing(
     lon2 = lon1 + atan2(sin(bearing) * sin(delta) * cos(lat1), cos(delta) - sin(lat1) * sin(lat2))
     lon2 = (_radians_to_degrees(lon2) + 540) % 360 - 180
     return _format_output((lon2, _radians_to_degrees(lat2)), lat_lon)
-

@@ -69,9 +69,9 @@ _UNITS_PER_METER: dict[str, float] = {
     "centimeters": 100.0,
     "millimeters": 1_000.0,
     "miles": 1 / 1609.344,
-    "feet": 3.28084,
-    "inches": 39.3701,
-    "yards": 1.09361,
+    "feet": 1 / 0.3048,
+    "inches": 1 / 0.0254,
+    "yards": 1 / 0.9144,
     "nautical_miles": 1 / 1852,
     "fathoms": 1 / 1.8288,
     "furlongs": 1 / 201.168,
@@ -108,26 +108,52 @@ def register_unit(
     is accepted, e.g. 'distance_between_points(p1, p2, unit='metric_foot').
 
     :param name: the unit's canonical name, e.g. 'metric_foot'
-    :param units_per_meter: how many of this unit equal one meter (e.g. 0.3 for metric_foot)
+    :param units_per_meter: how many of this unit equal one meter. For a unit that is 0.3 meters
+        long, like metric_foot, this is 1 / 0.3 (not 0.3)
     :param aliases: alternate names that should also resolve to this unit, e.g. ('metric_feet',).
-        Matching is case-insensitive.
-    :param overwrite: set True to replace an already-registered unit/alias of the same name
+        Matching is case-insensitive, so 'Mm' is 'mm' (millimeters) and 'NM' is 'nm' (nautical miles).
+    :param overwrite: set True to replace an already-registered unit/alias of the same name.
+        An alias can never take over another unit's canonical name, even with overwrite=True.
+
+    If a ValueError is raised, nothing is registered.
+
+    Units are registered per process. If you use multiprocessing, register them at module level
+    (not under 'if __name__ == "__main__":') so that worker processes get them too.
     """
+    # Check everything before changing either table, so a rejected call leaves no trace.
     key = name.strip().lower()
+    if not key:
+        raise ValueError("Unit name cannot be empty")
     if not overwrite and key in _UNITS_PER_METER:
         raise ValueError(f"Unit '{name}' is already registered. Pass overwrite=True to replace it.")
-    if units_per_meter <= 0:
-        raise ValueError("units_per_meter must be a positive number")
-    _UNITS_PER_METER[key] = units_per_meter
+    if not overwrite and key in _UNIT_ALIASES:
+        raise ValueError(
+            f"Unit '{name}' is already registered as an alias for unit "
+            f"'{_UNIT_ALIASES[key]}'. Pass overwrite=True to replace it."
+        )
+    if not math.isfinite(units_per_meter) or units_per_meter <= 0:
+        raise ValueError("units_per_meter must be a positive, finite number")
     if isinstance(aliases, str):
         aliases = (aliases,)
+    alias_keys = []
     for alias in aliases:
         alias_key = alias.strip().lower()
+        if not alias_key:
+            raise ValueError("Unit alias cannot be empty")
+        if alias_key == key:
+            continue
+        if alias_key in _UNITS_PER_METER:
+            raise ValueError(f"Alias '{alias}' is already the canonical name of a registered unit.")
         if not overwrite and alias_key in _UNIT_ALIASES and _UNIT_ALIASES[alias_key] != key:
             raise ValueError(
                 f"Alias '{alias}' is already registered for unit "
                 f"'{_UNIT_ALIASES[alias_key]}'. Pass overwrite=True to replace it."
             )
+        alias_keys.append(alias_key)
+
+    _UNITS_PER_METER[key] = units_per_meter
+    _UNIT_ALIASES.pop(key, None)  # 'key' is now a unit in its own right, not an alias
+    for alias_key in alias_keys:
         _UNIT_ALIASES[alias_key] = key
 
 

@@ -34,9 +34,11 @@ Dynamic: summary
 
  This is a collection of equations and formulas that I've been using across my many projects to compute various distances using great circle calculations. The formulas here were adapted into python from [here](https://www.movable-type.co.uk/scripts/latlong.html) and [here](http://www.edwilliams.org/avform.htm).   
  
- Because I've been using these equations across several projects, I decided to upload this to PyPI for ease of keeping updated and distribution. Feel free to clone, fork, or modify the code as needed.  I believe there are more complete packages out there.  One example is [geodesy](https://github.com/chrisveness/geodesy).  
+ Because I used these formulas and functions across several projects, I decided to upload this to PyPI for ease of keeping updated and distribution. Feel free to clone, fork, or modify the code as needed.  I believe there are more complete packages out there.  One example is [geodesy](https://github.com/chrisveness/geodesy).  
+
+ Part of the goal of this package was to be readily inspectable and self-contained. There are no other dependencies required for this package to run.  
  
- Any questions, feel free to get in touch.
+ Any questions, feel free to get in touch. Email and/or submit a bug report if you see any bugs.  
  
  ## How to install
  
@@ -61,6 +63,8 @@ The convention of this package is for the spatial points to be represented as a 
 import great_circle_calculator as gcc
 ```
 
+Although this convention does not need to be followed.  I will be using this convention in the samples below.  
+
 The functions are 
 
  * [distance_between_points](#function-distance_between_points)
@@ -72,39 +76,197 @@ The functions are
 
 #### Function `distance_between_points()`
 
-Function `distance_between_points(p1: Point | tuple, p2: Point | tuple, unit: str = "meters", haversine: bool = True, planet_radius: float | None = None, body: CelestialBody = EARTH)` Computes the distance between two points, in the unit given by the 'unit' parameter. Uses the **haversine** formula unless `haversine=False`, in which case the (typically faster, less precise for short distances) law of cosines is used. `p1`: tuple point of `(lon, lat)`. `p2`: tuple point of `(lon, lat)`.  You can also pass a Shapely `Point` instead of a `tuple`.  `unit`: unit of measurement. See `great_circle_calculator._constants.eligible_units()`.  You can also submit your own units. `planet_radius`: optional custom sphere radius, expressed in `unit` (Although `unit` has no effect if `planet_radius` is given). Parameter `planet_radius` Overrides `body`.  Use this for a quick one-off body without constructing a `CelestialBody`. `body`: which CelestialBody's radius to use if 'planet_radius' isn't given. Defaults to `EARTH`; pass e.g. `elestial_body.MARS` to compute distances on Mars. This returns a float which is the distance between p1 and p2, in 'unit'.
+Function 
+```python
+distance_between_points(
+    p1: tuple | Point,
+    p2: tuple | Point,
+    unit: str = "meters",
+    haversine: bool = True,  # False for law of cosines
+    planet_radius: float | None = None,
+    body: CelestialBody = EARTH,
+    lat_lon: bool = False
+)
+```
 
+Computes the distance between two points, in the unit given by the 'unit' parameter. 
+
+Uses the **haversine** formula unless `haversine=False`, in which case the (typically faster, less precise for short distances) law of cosines is used. 
+
+`p1`: tuple point of `(lon, lat)`. `p2`: tuple point of `(lon, lat)`.  **New for 2.1** Pass `lat_lon = True` to submit points as `(lat, lon)`. You can also pass a Shapely `Point` instead of a `tuple`.  
+
+`unit`: unit of measurement. See `great_circle_calculator._constants.eligible_units()`.  You can also submit your own units. Typically full spellings are acceptable (`'kilometers'` or `'miles'`), American or British spellings are tolerated (`'meters'` or `'metres'`). Typical abbreviations can be passed.  I made the executive decision that `'nm'` is nautical miles rather than nanometers. Also keep in mind that a nautical mile here is defined as the international nautical mile, not the number of minutes at the equator. 
+
+`planet_radius`: optional custom sphere radius, expressed in itself units (`unit` has no effect if `planet_radius` is given, as the output will be in the units of the planet radius unit). Parameter `planet_radius` Overrides `body`.  Use this when you don't want to construct a `CelestialBody`. 
+
+`body`: which CelestialBody's radius to use if 'planet_radius' isn't given. Defaults to `EARTH`; pass e.g. `elestial_body.MARS` to compute distances on Mars. This returns a float which is the distance between `p1` and `p2`, in 'unit'.
+
+Example: 
+
+```python
+import great_circle_calculator as gcc
+
+p1 = (-73.569494, 45.496181)
+p2 = (-73.993531, 40.750655)
+
+# Standard Calculation
+d1 = gcc.distance_between_points(p1, p2)
+print(d1) # 528797.1333940749
+
+# Using Law of Cosines, small difference at this distance at far too many significant figures to matter
+d2 = gcc.distance_between_points(p1, p2, haversine=False)
+print(d2) # 528797.1333940765
+
+# Using the nautical mile
+d3 = gcc.distance_between_points(p1, p2, unit='nautical_miles')
+print(d3) # 285.5276098240145
+
+# What if the same points were on Ganymede?
+d4 = gcc.distance_between_points(p1, p2, body=gcc.celestial_body.GANYMEDE)
+print(d4) # 218632.0089583005
+```
 
 #### Function `bearing_at_p1()`
 
-Function  `bearing_at_p1(p1, p2)` computes the bearing (i.e. course, compass direction) at p1 given a destination of p2.  Use in conjunction with [`midpoint()`](#midpoint) and [`intermediate_point()`](#intermediate_point) to find the course along the route.  Use [`bearing_at_p2()`](#bearing_at_p2) to find the bearing at the endpoint, `p2`.  `p1` and `p2` are points (i.e. tuples, lists of length 2) in the form of (lon, lat).   
+```python
+bearing_at_p1(
+        p1: tuple | Point,
+        p2: tuple | Point,
+        lat_lon: bool = False
+) -> float:
+```
+
+Function  `bearing_at_p1(p1, p2)` computes the bearing (course, compass direction) at p1 given a destination of p2.  Use in conjunction with [`midpoint()`](#function-midpoint) and/or[`intermediate_point()`](#function-intermediate_point) to find the course along the route.  Use [`bearing_at_p2()`](#function-bearing_at_p2) to find the bearing at the endpoint, `p2`.  `p1` and `p2` are points (i.e. tuples, lists of length 2) in the form of (lon, lat). **New for 2.1** Pass `lat_lon = True` to submit points as `(lat, lon)`. You can also pass a Shapely `Point` instead of a `tuple`.
+
+```python
+import great_circle_calculator as gcc
+
+p1 = (-73.596622, 45.503519)
+p2 = (  2.294895, 48.858060)
+
+b1 = gcc.bearing_at_p1(p1, p2)
+print(b1) # 57.06... about East North East
+``` 
 
 #### Function `bearing_at_p2`
 
-Function  `bearing_at_p2(p1, p2)` computes the bearing (i.e. course) at p2 given a start of p1.  Use in conjunction with [`midpoint()`](#midpoint) and [`intermediate_point()`](#intermediate_point) to find the course along the route.  Use [`bearing_at_p1()`](#bearing_at_p1) to find the bearing at the starting point, `p1`.  `p1` and `p2` are points (i.e. tuples, lists of length 2) in the form of (lon, lat) in decimal degrees.
+```python
+bearing_at_p2(
+        p1: tuple | Point,
+        p2: tuple | Point,
+        lat_lon: bool = False
+) -> float:
+```
 
-Keep in mind that `bearing_at_p2(p1, p2)` _does not_ show the direction of you standing at `p2` and facing `p1`, but rather as if you're traveling _from_ `p1` to `p2`, what direction would you be facing at `p2` 
+Function  `bearing_at_p2(p1, p2)` computes the bearing (i.e. course) at p2 given a start of p1.
 
-Equivalently, you can also determine the direction you are enroute by 
+Keep in mind that `bearing_at_p2(p1, p2)` _does not_ show the direction of you standing at `p2` and facing `p1`, but rather as if you're traveling _from_ `p1` to `p2`, what direction would you be facing at `p2` **New for 2.1** Pass `lat_lon = True` to submit points as `(lat, lon)`. You can also pass a Shapely `Point` instead of a `tuple`.
 
 ```python
-p1, p2 = (lon1, lat1), (lon2, lat2)
-frac_along_route = 0.2
-course_enroute = gcc.bearing_at_p2(p1, gcc.intermediate_point(p1, p2, frac_along_route))
-```
+import great_circle_calculator as gcc
+
+p1 = (-73.596622, 45.503519)
+p2 = (  2.294895, 48.858060)
+
+b2 = gcc.bearing_at_p1(p1, p2)
+print(b2) # 116.61... about East South East
+``` 
 
 
 #### Function `midpoint()`
 
-Function `midpoint(p1, p2)` is the half-way point along a great circle path between the two points.  `p1` and `p2` are points (i.e. tuples, lists of length 2) in the form of (lon, lat) in decimal degrees.  For example, say `p3 = midpoint(p1, p2)`, `distance_between_points(p1, p3) == distance_between_points(p2, p3)` (although considering floating point maths, these will be close if not equal)
+```python
+midpoint(
+        p1: tuple | Point,
+        p2: tuple | Point,
+        lat_lon: bool = False
+) -> Point:
+    
+```
+
+Function `midpoint(p1, p2)` is the half-way point along a great circle path between the two points.  `p1` and `p2` are points (i.e. tuples, lists of length 2, shapely points) in the form of (lon, lat) in decimal degrees. You can pass `lat_lon=True` to pass a point in the form of `lat, lon` For example, say 
+```python
+import great_circle_calculator as gcc
+
+p1 = (-73.596622, 45.503519)
+p2 = (  2.294895, 48.858060)
+
+p3 = gcc.midpoint(p1, p2)
+# We would expect
+# distance_between_points(p1, p3) == distance_between_points(p2, p3)
+# although considering floating point maths, these will be close but likely not equal
+
+eps = pow(10, -6) # epsilon
+assert abs(gcc.distance_between_points(p1, p3) - gcc.distance_between_points(p2, p3)) <= eps
+print(abs(gcc.distance_between_points(p1, p3) - gcc.distance_between_points(p2, p3)) <= eps)
+print(abs(gcc.distance_between_points(p1, p3) - gcc.distance_between_points(p2, p3)))
+```
 
 #### Function `intermediate_point()`
 
-Function intermediate_point(p1, p2, fraction=0.5) an intermediate point along the course laid out by `p1` to `p2` given the fractional distance.  `fraction` is the fraction of the distance between `p1` and `p2`, where 0 is `p1`, 0.5 is equivalent to [`midpoint()`](#midpoint), and 1 is `p2`.  
+```python
+intermediate_point(
+        p1: tuple | Point,
+        p2: tuple | Point,
+        fraction: float = 0.5,
+        lat_lon: bool = False
+) -> Point
+```
+
+Function `intermediate_point(p1, p2, fraction=0.5)` an intermediate point along the course laid out by `p1` to `p2` given the fraction value of the  distance between p1 and p2.  `fraction` is the fraction of the distance between `p1` and `p2`, where 0 is `p1`, 0.5 is equivalent to [`midpoint()`](#function-midpoint), and 1 is `p2`. `0.15` is 15% the way between `p1` and `p2`
+
+This can be used in conjunction with the `bearing_at_p1()` or `_p2()` function to get the course en route between p1 and p2.
+
+```python
+import great_circle_calculator as gcc
+
+p1 = (-73.596622, 45.503519)
+p2 = (2.294895, 48.858060)
+
+point = gcc.intermediate_point(p1, p2, (1.0/3.0))
+print(f"33.3% of the way: {point}\n")
+
+print(f"{'Leg':>3}  {'Bearing':>8}  {'Distance':>9}")
+print("-" * 24)
+
+for leg in range(11):
+    p3 = gcc.intermediate_point(p1, p2, leg / 10)
+    bearing = gcc.bearing_at_p1(p3, p2)
+    distance = gcc.distance_between_points(p1, p3, unit="nmi")
+    print(f"{leg:>3}  {bearing:>7.2f}Â°  {distance:>6.0f} NMi")
+```
 
 #### Function `point_given_start_and_bearing()`
-        
-Function point_given_start_and_bearing(p1, course, distance, unit='meters') is given a start point `p1`, initial bearing `course`, and distance `distance`, this will calculate the destination point bearing travelling along a (shortest distance) great circle arc.  `unit` is a unit of measurement that can be accessed by [`great_circle_calculator.constants.eligible_units`](#eligible_units), default is `'meters'`.
+
+```python
+point_given_start_and_bearing(
+    p1: tuple | Point,
+    course: float,
+    distance: float,
+    unit: str = "meters",
+    planet_radius: float | None = None,
+    body: CelestialBody = EARTH,
+    lat_lon: bool = False
+) -> Point
+```
+
+Function `point_given_start_and_bearing()` is given a start point `p1`, initial bearing `course`, and distance `distance`, this will calculate the destination point bearing travelling along a (shortest distance) great circle arc.  `unit` is a unit of measurement that can be accessed by [`great_circle_calculator.constants.eligible_units`](#eligible_units), default is `'meters'`.
+
+```python
+import great_circle_calculator as gcc
+p1 = (-73.596622, 45.503519)
+d = 100
+bearings = [180, 270, 0, 90]
+
+p_last = p1
+print(p1)
+for bearing in bearings:
+    p_next = gcc.point_given_start_and_bearing(p_last, bearing, d, unit="km")
+    print(f"{p_next}")
+    p_last = p_next
+print()
+print(gcc.distance_between_points(p1, p_next), "m")
+```
 
 #### Custom units
 
@@ -175,6 +337,26 @@ print(compass.SWbS == compass.southwest_by_south)  # prints True
  ###### `eligible_units`
  
  To see the available units, call `_constants.eligible_units` and a list of the units that are available will be given. 
+
+ The `eligible_units` can also have, by default, common aliases and some alternate spellings.  
+
+| Unit | Factor | Alaises |
+| --- | --- | --- |
+| meters | 1.0 | m, meter, metre, metres |
+| kilometers | 1/1000 | km, kilometer, kilometre, kilometres |
+| centimeters | 100.0 | cm, centimeter, centimetre, centimetres |
+| millimeters | 1000.0 | mm, millimeter, millimetre, millimetres |
+| miles | 1/1609.344 | mi, mile |
+| feet | 3.28084 | ft, foot |
+| inches | 39.3701 | in, inch |
+| yards | 1.09361 | yd, yard |
+| nautical_miles | 1/1852 | nautical_mile, nauticalmile, nm, nmi, nautical_mile |
+| fathoms | 1/1.8288 | ftm, fathom |
+| furlongs | 1/201.168 | furlong |
+
+Please note, the nautical mile unit is an international nautical mile. 
+
+*Factor* is what is multiplied to the meter distance to get the alternative unit.  
  
  ### Libraries  `__conversion` and `__error_checking`
  
@@ -186,9 +368,11 @@ The second is that the information contained within the tuple matches the expect
 
 If this check fails, but it appears that the user has "flipped" the elements of the point (i.e. (lat, lon) is provided), a `ValueError` is thrown with information indicating the belief you have flipped the elements of the coordinates.  If this is not true, `ValueError` is thrown with a different error message indicating the expected input.
 
+Keep in mind that there is a lon-lat lat-lon flipper in the functions.  
+
  ## And finally...
 
- Package last updated October 2026.  Readme last updated October 2026.  
+ Package last updated October 2026.  Readme last updated October 28, 2026.  
  
  ## Change Log
 
@@ -197,9 +381,9 @@ If this check fails, but it appears that the user has "flipped" the elements of 
  * 1.3.1 - Put in a line of code when computing the haversine distance to ensure that (due to floating point errors) may be above 1
  * 1.3.0 - Updated the code in the `__error_checking.py` file to, by default, throw errors rather than try to correct points. Also expanded the error messages here to be more clear.
  * 1.2.0 - If the user sends a point that is `decimal` data type, it will convert to a tuple of `float` types.  Updated the readme for clarity  
- * 1.1.0 - Changed `haversine=True` as the default for [`distance_between_points`](#distance_between_points) as it more accurately reflects the small distance calculation I am using in my projects.
+ * 1.1.0 - Changed `haversine=True` as the default for [`distance_between_points`](#function-distance_between_points) as it more accurately reflects the small distance calculation I am using in my projects.
  * 1.0.2 - squished an error in the intermediate function. The number of errors has been embarrassing. I hope you won't judge me too harshly.  
  * 1.0.1.post1 - includes a domain checker for `asin()` and `acos()` because rounding errors can cause the function to be out of range.
  * 1.0.post1 - I screwed up the numbering order, still new at this... please ignore.
- * 1.0.1 - Fixed an error in the (`point_given_start_and_bearing`)[#point_given_start_and_bearing]
+ * 1.0.1 - Fixed an error in the [`point_given_start_and_bearing`](#function-point_given_start_and_bearing)
  * 1.0.0 - First Edition, initial commit, etc.
