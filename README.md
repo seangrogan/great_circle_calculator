@@ -63,11 +63,11 @@ Uses the **haversine** formula unless `haversine=False`, in which case the (typi
 
 `p1`: tuple point of `(lon, lat)`. `p2`: tuple point of `(lon, lat)`.  **New for 2.1** Pass `lat_lon = True` to submit points as `(lat, lon)`. You can also pass a Shapely `Point` instead of a `tuple`.  
 
-`unit`: unit of measurement. See `great_circle_calculator._constants.eligible_units()`.  You can also submit your own units. Typically full spellings are acceptable (`'kilometers'` or `'miles'`), American or British spellings are tolerated (`'meters'` or `'metres'`). Typical abbreviations can be passed.  I made the executive decision that `'nm'` is nautical miles rather than nanometers. Also keep in mind that a nautical mile here is defined as the international nautical mile, not the number of minutes at the equator. 
+`unit`: unit of measurement. See [`gcc.eligible_units()`](#eligible_units).  You can also [submit your own units](#custom-units). Typically full spellings are acceptable (`'kilometers'` or `'miles'`), American or British spellings are tolerated (`'meters'` or `'metres'`). Typical abbreviations can be passed.  Upper and lower case are treated the same, so `'KM'` works, but `'Mm'` is millimeters and not megameters.  I made the executive decision that `'nm'` is nautical miles rather than nanometers, but you can [change that](#custom-units) if you need to. Also keep in mind that a nautical mile here is defined as the international nautical mile, not the number of minutes at the equator. 
 
-`planet_radius`: optional custom sphere radius, expressed in itself units (`unit` has no effect if `planet_radius` is given, as the output will be in the units of the planet radius unit). Parameter `planet_radius` Overrides `body`.  Use this when you don't want to construct a `CelestialBody`. 
+`planet_radius`: optional custom sphere radius, expressed in `unit`. The radius is used as is and never converted, so the output will be in the same unit as the radius. **New for 2.2** `unit` still has to be a unit the package recognizes, otherwise a `ValueError` is thrown. Parameter `planet_radius` Overrides `body`.  Use this when you don't want to construct a `CelestialBody`. 
 
-`body`: which CelestialBody's radius to use if 'planet_radius' isn't given. Defaults to `EARTH`; pass e.g. `elestial_body.MARS` to compute distances on Mars. This returns a float which is the distance between `p1` and `p2`, in 'unit'.
+`body`: which CelestialBody's radius to use if 'planet_radius' isn't given. Defaults to `EARTH`; pass e.g. `gcc.MARS` to compute distances on Mars. This returns a float which is the distance between `p1` and `p2`, in 'unit'.
 
 Example: 
 
@@ -136,7 +136,7 @@ import great_circle_calculator as gcc
 p1 = (-73.596622, 45.503519)
 p2 = (  2.294895, 48.858060)
 
-b2 = gcc.bearing_at_p1(p1, p2)
+b2 = gcc.bearing_at_p2(p1, p2)
 print(b2) # 116.61... about East South East
 ``` 
 
@@ -218,7 +218,7 @@ point_given_start_and_bearing(
 ) -> Point
 ```
 
-Function `point_given_start_and_bearing()` is given a start point `p1`, initial bearing `course`, and distance `distance`, this will calculate the destination point bearing travelling along a (shortest distance) great circle arc.  `unit` is a unit of measurement that can be accessed by [`great_circle_calculator.constants.eligible_units`](#eligible_units), default is `'meters'`.
+Function `point_given_start_and_bearing()` is given a start point `p1`, initial bearing `course`, and distance `distance`, this will calculate the destination point bearing travelling along a (shortest distance) great circle arc.  `unit` is a unit of measurement that can be accessed by [`gcc.eligible_units()`](#eligible_units), default is `'meters'`.
 
 ```python
 import great_circle_calculator as gcc
@@ -238,21 +238,47 @@ print(gcc.distance_between_points(p1, p_next), "m")
 
 #### Custom units
 
-As of 2.0.0, `unit` is no longer limited to a fixed list. `great_circle_calculator.eligible_units()` returns the currently-registered unit names (a decent default set is built in: meters, kilometers, centimeters, millimeters, miles, feet, inches, yards, nautical_miles, fathoms, furlongs). Add your own with `register_unit`:
+As of 2.0.0, `unit` is no longer limited to a fixed list. `great_circle_calculator.eligible_units()` returns the currently-registered unit names (a decent default set is built in: meters, kilometers, centimeters, millimeters, miles, feet, inches, yards, nautical_miles, fathoms, furlongs). Add your own with `register_unit`. The number you give is how many of your unit fit in one meter, so a unit that is 0.3 meters long is `1 / 0.3` and not `0.3`:
 
 ```python
 import great_circle_calculator as gcc
 
-gcc.register_unit('shufflin_step', 12)
-p1 = (45.496547, -73.569841)
-p2 = (40.750455, -73.993824)
-gcc.distance_between_points(p1, p2) # 154703.2456...
-gcc.distance_between_points(p1, p2, unit='shufflin_step') # 1856438.9473...
+gcc.register_unit('shufflin_step', 12) # 12 shufflin steps in a meter
+p1 = (-73.569841, 45.496547)
+p2 = (-73.993824, 40.750455)
+gcc.distance_between_points(p1, p2) # 528859.6484...
+gcc.distance_between_points(p1, p2, unit='shufflin_step') # 6346315.7810...
 ```
 
+You can also give your unit some aliases. **New for 2.2** Use `unit_aliases` to see the aliases of any unit:
+
+```python
+import great_circle_calculator as gcc
+
+gcc.register_unit('metric_foot', 1 / 0.3, aliases=('metric_feet',))
+print(gcc.unit_aliases('metric_foot')) # ['metric_feet']
+```
+
+If a name or alias is already taken, a `ValueError` is thrown and nothing is registered. Pass `overwrite=True` if you do want to replace it. For example, if you need `'nm'` to be nanometers:
+
+```python
+import great_circle_calculator as gcc
+
+gcc.register_unit('nanometers', 1e9, aliases=('nanometre', 'nm'), overwrite=True)
+p1 = (-73.569841, 45.496547)
+p2 = (-73.993824, 40.750455)
+gcc.distance_between_points(p1, p2, unit='nm') # now in nanometers
+gcc.distance_between_points(p1, p2, unit='nmi') # 285.5613... still in nautical miles
+```
+
+A few things to keep in mind:
+
+ * An alias can't be the main name of another unit (e.g. `'meters'`), even with `overwrite=True`.
+ * The number of units per meter must be positive and finite, and names and aliases can't be empty.
+ 
 #### Other planetary bodies
 
-`distance_between_points` and `point_given_start_and_bearing` accept a `body` parameter (default `EARTH`) so you can run the same great-circle math on other spheres. `MOON`, `MARS`, `VENUS`, and `MERCURY` are predefined, or build your own `CelestialBody`:
+`distance_between_points` and `point_given_start_and_bearing` accept a `body` parameter (default `EARTH`) so you can run the same great-circle math on other spheres. `SOL`, `MERCURY`, `VENUS`, `MOON`, `MARS`, `JUPITER`, `GANYMEDE`, `SATURN`, `URANUS`, and `NEPTUNE` are also predefined, or build your own `CelestialBody`:
 
 ```python
 import great_circle_calculator as gcc
@@ -263,7 +289,7 @@ ceres = gcc.CelestialBody('Ceres', radius_meters=470_000)
 gcc.distance_between_points(p1, p2, unit='kilometers', body=ceres)
 ```
 
-For a quick one-off sphere without building a `CelestialBody`, pass `radius=` directly (interpreted in `unit`, and it takes priority over `body` if both are given):
+For a quick one-off sphere without building a `CelestialBody`, pass `planet_radius=` directly (interpreted in `unit`, and it takes priority over `body` if both are given):
 
 ```python
 gcc.distance_between_points(p1, p2, planet_radius=1000)
@@ -298,27 +324,27 @@ print(compass.SWbS == compass.southwest_by_south)  # prints True
  
  1) To easily store the radius of the earth in various units
 
- 2) To have thin wrappers for the trig functions in particular for the arcsin and arctan which have domain limits of -1 to 1, and due to floating point errors, numbers can occationally be outside those domain limits and I didn't want the code crashing about this.
+ 2) To have thin wrappers for the trig functions in particular for the arcsin and arccos which have domain limits of -1 to 1, and due to floating point errors, numbers can occasionally be outside those domain limits and I didn't want the code crashing about this.
 
-   To see the available units, call `_constants.eligible_units` and a list of the units that are available will be given. 
+   To see the available units, call `gcc.eligible_units()` and a list of the units that are available will be given. 
  
  ###### `eligible_units`
  
- To see the available units, call `_constants.eligible_units` and a list of the units that are available will be given. 
+ To see the available units, call `gcc.eligible_units()` and a list of the units that are available will be given. 
 
- The `eligible_units` can also have, by default, common aliases and some alternate spellings.  
+ `eligible_units` only gives the main name of each unit. By default, the units also have common aliases and some alternate spellings, which you can see with `gcc.unit_aliases('meters')`.  
 
-| Unit | Factor | Alaises |
+| Unit | Factor | Aliases |
 | --- | --- | --- |
 | meters | 1.0 | m, meter, metre, metres |
 | kilometers | 1/1000 | km, kilometer, kilometre, kilometres |
 | centimeters | 100.0 | cm, centimeter, centimetre, centimetres |
 | millimeters | 1000.0 | mm, millimeter, millimetre, millimetres |
 | miles | 1/1609.344 | mi, mile |
-| feet | 3.28084 | ft, foot |
-| inches | 39.3701 | in, inch |
-| yards | 1.09361 | yd, yard |
-| nautical_miles | 1/1852 | nautical_mile, nauticalmile, nm, nmi, nautical_mile |
+| feet | 1/0.3048 | ft, foot |
+| inches | 1/0.0254 | in, inch |
+| yards | 1/0.9144 | yd, yard |
+| nautical_miles | 1/1852 | nautical_mile, nauticalmile, nm, nmi |
 | fathoms | 1/1.8288 | ftm, fathom |
 | furlongs | 1/201.168 | furlong |
 
@@ -340,10 +366,16 @@ Keep in mind that there is a lon-lat lat-lon flipper in the functions.
 
  ## And finally...
 
- Package last updated October 2026.  Readme last updated October 28, 2026.  
+ Package last updated January 2027.  Readme last updated January 1, 2027.  
  
  ## Change Log
 
+ * 2.1.1 - Fixed custom units that might quietly change the built-in ones. If for some reason you wanted to use nanometers, `register_unit('nm', 1e9)` turned `nm` from nautical miles into nanometers without telling you. Now `register_unit` throws a `ValueError` if the name is already an alias, or if an alias is already the name of another unit, and a rejected unit doesn't leave anything behind. **If your code registers a unit using a built-in alias as its name, you will now need `overwrite=True`.** \
+ * Some other unit clean ups:
+   * `feet`, `inches`, and `yards` now use exact factors rather than rounded ones. Results in these units will change very slightly, at most about 3 parts per million (for yards).
+   * `register_unit` also rejects `nan`, `inf`, and empty names or aliases.
+   * An unrecognized `unit` now throws a `ValueError` even if `planet_radius` is given.
+   * `unit_aliases` can now be used directly from the package.
  * 2.1.0 - functions that take a point or return a point now have the parameter `lat_lon`.  Set `lat_lon=True` to pass points in the form `(lat, lon)`. Points that are passed with this `lat_lon=True` will also return their results as `(lat, lon)`
  * 2.0.0 - Big version bump and I wanted to add a bunch of things I wanted to a few years ago plus some other things I've learned since then.  The big thing was allowing custom units and custom radii into the formulas. I corrected a few typos here and there and added some type hints.  I also added units are no longer a fixed list: `register_unit(name, units_per_meter)` lets you add any distance unit, and `eligible_units()` now reflects whatever's registered. Added a `CelestialBody` class plus predefined `EARTH`, `MOON`, `MARS`, `VENUS`, `MERCURY` bodies so `distance_between_points` and `point_given_start_and_bearing` can compute on other planets via `body=`; a one-off custom sphere can also be supplied directly with `planet_radius=`. `intermediate_point` was refactored to compute the central angle directly instead of going through `distance_between_points`/Earth's radius, so it's now body-agnostic by construction. Added type hints throughout (`tuple[float, float]`, PEP 604 unions via `from __future__ import annotations`) targeting Python 3.9+.
  * 1.3.1 - Put in a line of code when computing the haversine distance to ensure that (due to floating point errors) may be above 1
