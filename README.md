@@ -65,7 +65,7 @@ Uses the **haversine** formula unless `haversine=False`, in which case the (typi
 
 `unit`: unit of measurement. See [`gcc.eligible_units()`](#eligible_units).  You can also [submit your own units](#custom-units). Typically full spellings are acceptable (`'kilometers'` or `'miles'`), American or British spellings are tolerated (`'meters'` or `'metres'`). Typical abbreviations can be passed.  Upper and lower case are treated the same, so `'KM'` works, but `'Mm'` is millimeters and not megameters.  I made the executive decision that `'nm'` is nautical miles rather than nanometers, but you can [change that](#custom-units) if you need to. Also keep in mind that a nautical mile here is defined as the international nautical mile, not the number of minutes at the equator. 
 
-`planet_radius`: optional custom sphere radius, expressed in `unit`. The radius is used as is and never converted, so the output will be in the same unit as the radius. **New for 2.2** `unit` still has to be a unit the package recognizes, otherwise a `ValueError` is thrown. Parameter `planet_radius` Overrides `body`.  Use this when you don't want to construct a `CelestialBody`. 
+`planet_radius`: optional custom sphere radius, expressed in `unit`. The radius is used as is and never converted, so the output will be in the same unit as the radius. **New for 2.1.1** `unit` still has to be a unit the package recognizes, otherwise a `ValueError` is thrown. Parameter `planet_radius` Overrides `body`.  Use this when you don't want to construct a `CelestialBody`. 
 
 `body`: which CelestialBody's radius to use if 'planet_radius' isn't given. Defaults to `EARTH`; pass e.g. `gcc.MARS` to compute distances on Mars. This returns a float which is the distance between `p1` and `p2`, in 'unit'.
 
@@ -250,7 +250,7 @@ gcc.distance_between_points(p1, p2) # 528859.6484...
 gcc.distance_between_points(p1, p2, unit='shufflin_step') # 6346315.7810...
 ```
 
-You can also give your unit some aliases. **New for 2.2** Use `unit_aliases` to see the aliases of any unit:
+You can also give your unit some aliases. **New for 2.1.1** Use `unit_aliases` to see the aliases of any unit:
 
 ```python
 import great_circle_calculator as gcc
